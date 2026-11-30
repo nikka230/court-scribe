@@ -123,8 +123,9 @@ export function App() {
   const lastSpokenWordKeyRef = useRef<string>('');
   const suppressWordVoiceRef = useRef(false);
 
-  // Locked visual-row seam spaces (Item #6)
+  // Locked visual-row seam spaces (Item #6) — reactive version ensures VirtualKeyboard stays in sync on resize/font load
   const seamSpacesRef = useRef<Set<number>>(new Set());
+  const [seamVersion, setSeamVersion] = useState(0);
   const justCrossedSeamAtRef = useRef<number>(0);
 
   // Google Sheets sync feedback (Item #2)
@@ -160,12 +161,13 @@ export function App() {
 
   // Compute effective next typable char (skipping any locked-row seam space)
   const effectiveNextCharIndex = useMemo(() => {
+    void seamVersion;
     let idx = charIndex;
     while (idx < currentChars.length && seamSpacesRef.current.has(idx)) {
       idx += 1;
     }
     return idx;
-  }, [charIndex, currentChars]);
+  }, [charIndex, currentChars, seamVersion]);
 
   const nextChar = currentChars[effectiveNextCharIndex] ?? '';
 
@@ -310,9 +312,16 @@ export function App() {
     pendingVoiceUnlockRef.current = false;
   }, []);
 
+  // Stop character voice cleanly whenever any modal opens so it doesn't talk over dialogs
+  useEffect(() => {
+    if (anyModalOpen) {
+      stopCurrentVoice();
+    }
+  }, [anyModalOpen, stopCurrentVoice]);
+
   // Auto-play Natural Clause/Phrase Voice (works on ALL stages including YouTube captions & Wikipedia!)
   useEffect(() => {
-    if (!settings.autoVoiceEnabled || !currentLine || anyModalOpen) {
+    if (!timingsReady || !settings.autoVoiceEnabled || !currentLine || anyModalOpen) {
       return;
     }
 
@@ -360,6 +369,7 @@ export function App() {
     }, 180);
     return () => clearTimeout(timer);
   }, [
+    timingsReady,
     settings.autoVoiceEnabled,
     settings.voiceMode,
     settings.voiceRate,
@@ -380,6 +390,8 @@ export function App() {
     let active = true;
     readChallengeFromUrl().then((decoded) => {
       if (!active || !decoded) return;
+      lastSpokenWordKeyRef.current = '';
+      suppressWordVoiceRef.current = false;
       setDossier(normalizeDossier(decoded.dossier));
       setActiveChallenge(decoded.challenge);
       setCurrentLineIdx(0);
@@ -591,7 +603,20 @@ export function App() {
   );
 
   const handleSeamSpacesChange = useCallback((seams: Set<number>) => {
+    const prev = seamSpacesRef.current;
+    let changed = prev.size !== seams.size;
+    if (!changed) {
+      for (const v of seams) {
+        if (!prev.has(v)) {
+          changed = true;
+          break;
+        }
+      }
+    }
     seamSpacesRef.current = seams;
+    if (changed) {
+      setSeamVersion((n) => n + 1);
+    }
   }, []);
 
   // Main global keyboard listener
@@ -671,10 +696,14 @@ export function App() {
 
       if (!typedChar || !currentLine) return;
 
-      // Gracefully absorb a single reflexive Space tap right after crossing a locked row seam
+      // Gracefully absorb a single reflexive Space tap right after crossing a locked row seam;
+      // clear immediately on any non-space key so fast typists aren't blocked on 1-letter words!
       if (typedChar === ' ' && Date.now() - justCrossedSeamAtRef.current < 360) {
         justCrossedSeamAtRef.current = 0;
         return;
+      }
+      if (typedChar !== ' ') {
+        justCrossedSeamAtRef.current = 0;
       }
 
       // Skip any seam spaces ahead of current cursor before evaluating keystroke
@@ -805,12 +834,15 @@ export function App() {
     const onKeyUp = (e: KeyboardEvent) => {
       if (e.key === 'Shift') setShiftHeld(false);
     };
+    const onBlur = () => setShiftHeld(false);
 
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('keyup', onKeyUp);
+    window.addEventListener('blur', onBlur);
     return () => {
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
+      window.removeEventListener('blur', onBlur);
     };
   }, [
     anyModalOpen,

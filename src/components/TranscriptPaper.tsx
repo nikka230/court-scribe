@@ -122,6 +122,11 @@ export function TranscriptPaper({
     return () => ro.disconnect();
   }, [lang, fontSize]);
 
+  // Close word popover automatically when moving to a new line or case
+  useEffect(() => {
+    setSelectedWord(null);
+  }, [dossier.id, currentLineIdx]);
+
   // Auto-translate English line via zero-backend translation service if not pre-translated
   useEffect(() => {
     if (lang !== 'en' || !currentLine || currentLine.translationTh) return;
@@ -207,9 +212,9 @@ export function TranscriptPaper({
     translationMode === 'visible' || (translationMode === 'peek' && peekActive);
 
   const renderCluster = (c: GraphemeCluster) => {
-    const isDone = charIndex >= c.cpEnd;
-    const isActive = charIndex >= c.cpStart && charIndex < c.cpEnd;
-    const isPartial = isActive && charIndex > c.cpStart;
+    const isDone = effectiveNextIdx >= c.cpEnd;
+    const isActive = effectiveNextIdx >= c.cpStart && effectiveNextIdx < c.cpEnd;
+    const isPartial = isActive && effectiveNextIdx > c.cpStart;
 
     if (isDone) {
       const typedSlice = typedChars.slice(c.cpStart, c.cpEnd);
@@ -415,7 +420,7 @@ export function TranscriptPaper({
 
             <div
               ref={lineContainerRef}
-              className={`min-h-[3.5rem] flex-1 space-y-1.5 overflow-hidden select-none ${fontSizeClass} ${
+              className={`min-h-[3.5rem] flex-1 space-y-1.5 overflow-x-auto select-none ${fontSizeClass} ${
                 lang === 'th' ? 'font-transcript-th font-medium' : 'font-transcript-en font-medium'
               }`}
             >

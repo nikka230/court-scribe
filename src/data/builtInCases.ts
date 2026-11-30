@@ -657,7 +657,7 @@ export const BUILT_IN_CASES: CaseDossier[] = [
         speakerName: 'TEDx Speaker (0:55)',
         startSec: 55,
         endSec: 68,
-        text: 'The major barrier to learning something new is not intellectual; it is emotional—the fear of feeling foolish.',
+        text: 'The major barrier to learning something new is not intellectual; it is emotional - the fear of feeling foolish.',
         translationTh:
           'อุปสรรคสำคัญที่สุดของการเรียนรู้สิ่งใหม่ไม่ใช่เรื่องสติปัญญา แต่เป็นเรื่องอารมณ์ นั่นคือความกลัวที่จะรู้สึกว่าตัวเองดูไม่เก่ง',
         vocab: [

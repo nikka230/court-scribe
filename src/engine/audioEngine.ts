@@ -35,7 +35,7 @@ class CourtAudioEngine {
     if (!ctx || !this.noiseBuffer) return;
 
     const now = ctx.currentTime;
-    const gainMaster = Math.min(1, Math.max(0.05, volume)) * 0.35;
+    const gainMaster = Math.min(1, Math.max(0.08, volume)) * 0.48;
     const pitchBoost = Math.min(combo, 40) * 4.5;
     const jitter = (Math.random() - 0.5) * 45;
 

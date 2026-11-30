@@ -480,7 +480,7 @@ class CourtVoiceEngine {
 
           const gain = ctx.createGain();
           const now = ctx.currentTime;
-          const targetVol = Math.min(1, Math.max(0.15, opts.volume));
+          const targetVol = Math.min(0.85, Math.max(0.15, opts.volume * 0.8));
           const fadeIn = Math.min(0.012, realDur * 0.2);
           const fadeOut = Math.min(0.028, realDur * 0.25);
 
