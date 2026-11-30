@@ -133,11 +133,16 @@ export function App() {
     'idle'
   );
 
-  // Analytics refs for current session
+  // Analytics refs for current session (kept in refs so the 250ms WPM clock never resets mid-keystroke!)
   const sessionKeyStatsRef = useRef<Record<string, { hits: number; misses: number }>>({});
   const wpmHistoryRef = useRef<WpmSample[]>([]);
   const lastSampleSecRef = useRef(0);
+  const correctCharsRef = useRef(0);
+  const totalAttemptsRef = useRef(0);
   const canvasRef = useRef<AmbientCanvasHandle | null>(null);
+
+  correctCharsRef.current = correctChars;
+  totalAttemptsRef.current = totalAttempts;
 
   // Overlays & Modals
   const [shout, setShout] = useState<CourtShout | null>(null);
@@ -476,15 +481,15 @@ export function App() {
     [dossier, settings.soundProfile, settings.volume, triggerShout, stopCurrentVoice]
   );
 
-  // Live WPM clock timer
+  // Live WPM clock timer (reads latest counts from refs so fast typing >48 WPM never starves the 250ms interval!)
   useEffect(() => {
     if (!startedAt || verdictResult) return;
     const interval = setInterval(() => {
       const sec = (Date.now() - startedAt) / 1000;
       setElapsedSec(sec);
-      if (sec - lastSampleSecRef.current >= 2) {
+      if (sec - lastSampleSecRef.current >= 1.5) {
         lastSampleSecRef.current = sec;
-        const m = computeSpeedMetrics(correctChars, totalAttempts, sec);
+        const m = computeSpeedMetrics(correctCharsRef.current, totalAttemptsRef.current, sec);
         wpmHistoryRef.current.push({
           sec: Math.round(sec),
           wpm: m.wpm,
@@ -493,7 +498,7 @@ export function App() {
       }
     }, 250);
     return () => clearInterval(interval);
-  }, [startedAt, verdictResult, correctChars, totalAttempts]);
+  }, [startedAt, verdictResult]);
 
   const metrics = useMemo(
     () => computeSpeedMetrics(correctChars, totalAttempts, elapsedSec),
